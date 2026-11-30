@@ -267,6 +267,8 @@ export type Database = { public: { Tables: {
       point_confirmed_at: string | null
       ready_at: string | null
       handed_over_at: string | null
+      pickup_limits_applied: boolean
+      pickup_window_ends_at: string | null
     }
     Insert: {
       id?: string
@@ -304,6 +306,8 @@ export type Database = { public: { Tables: {
       point_confirmed_at?: string | null
       ready_at?: string | null
       handed_over_at?: string | null
+      pickup_limits_applied?: boolean
+      pickup_window_ends_at?: string | null
     }
     Update: {
       id?: string
@@ -341,6 +345,8 @@ export type Database = { public: { Tables: {
       point_confirmed_at?: string | null
       ready_at?: string | null
       handed_over_at?: string | null
+      pickup_limits_applied?: boolean
+      pickup_window_ends_at?: string | null
     }
     Relationships: [{"columns":["vendor_id"],"isOneToOne":false,"foreignKeyName":"orders_vendor_id_fkey","referencedColumns":["id"],"referencedRelation":"vendors"}]
   }

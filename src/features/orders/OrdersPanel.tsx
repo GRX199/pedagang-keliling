@@ -184,7 +184,9 @@ export default function OrdersPanel({
     const vendorPaymentActions = isVendor ? getVendorPaymentActions(order) : []
     const buyerPaymentActions = !isVendor ? getBuyerPaymentActions(order) : []
     const vendorStatusActions = isVendor
-      ? getNextVendorStatusActions(order)
+      ? getNextVendorStatusActions(order).filter(
+          (action) => !isPickupOrder(order) || action.value !== 'cancelled'
+        )
       : []
     const paymentGuidance = getPaymentGuidance(
       order,

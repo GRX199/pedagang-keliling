@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { isPickupOrder, validatePickupRequest } from './pickup'
+import { getPickupLimitMeters, isPickupOrder, validatePickupRequest } from './pickup'
 import { getBuyerPaymentActions, getNextVendorStatusActions, getOrderStatusSteps, getVendorPaymentActions, isActiveOrderStatus } from './orders'
 import { saveOrderChange } from './order-mutations'
 import { getVendorCoordinates, isVendorPresenceFresh } from './vendor'
@@ -55,5 +55,30 @@ describe('pickup flow', () => {
     await expect(saveOrderChange({ from: () => query }, pending, 'status', 'accepted', 'v')).rejects.toThrow('sudah berubah')
     expect(query.eq).toHaveBeenCalledWith('meeting_point_label', pending.meeting_point_label)
     expect(query.eq).toHaveBeenCalledWith('updated_at', pending.updated_at)
+  })
+
+  it('enforces default pickup distance limits by mobility and smaller vendor radius', () => {
+    expect(getPickupLimitMeters('walking', null)).toBe(500)
+    expect(getPickupLimitMeters('pushcart', undefined)).toBe(500)
+    expect(getPickupLimitMeters(null, null)).toBe(500)
+    expect(getPickupLimitMeters('bicycle', null)).toBe(1000)
+    expect(getPickupLimitMeters('motor_vehicle', null)).toBe(2000)
+    expect(getPickupLimitMeters('pushcart', 0.15)).toBe(150)
+    expect(getPickupLimitMeters('walking', 5)).toBe(500)
+    expect(getPickupLimitMeters('bicycle', 0.6)).toBe(600)
+    expect(getPickupLimitMeters('motor_vehicle', 1.2)).toBe(1200)
+  })
+
+  it('exposes vendor close action only for unpaid COD orders after pickup window ends', () => {
+    const expired = new Date(Date.now() - 60_000).toISOString()
+    const open = new Date(Date.now() + 60_000).toISOString()
+    const base = { ...order, pickup_limits_applied: true, status: 'ready', payment_method: 'cod', payment_status: 'unpaid' }
+
+    expect(getNextVendorStatusActions({ ...base, pickup_window_ends_at: open })).toEqual([])
+    expect(getNextVendorStatusActions({ ...base, pickup_window_ends_at: expired }).map(a => a.value)).toEqual(['cancelled'])
+    expect(getNextVendorStatusActions({ ...base, status: 'accepted', pickup_window_ends_at: expired }).map(a => a.value)).toEqual(['ready', 'cancelled'])
+    expect(getNextVendorStatusActions({ ...base, payment_method: 'qris', pickup_window_ends_at: expired })).toEqual([])
+    expect(getNextVendorStatusActions({ ...base, payment_status: 'paid', pickup_window_ends_at: expired })).toEqual([])
+    expect(getNextVendorStatusActions({ ...base, pickup_limits_applied: false, pickup_window_ends_at: expired })).toEqual([])
   })
 })

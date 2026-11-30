@@ -8,6 +8,10 @@ export let fixtureOrder = {
   meeting_point_label: 'Gerbang pasar Tikala, di samping pos dekat jalan utama',
   meeting_point_location: params.get('point') === 'missing' ? null : { lat: 1.474, lng: 124.846 }, payment_method: params.get('paymethod') || 'bank_transfer',
   payment_status: params.get('payment') || 'unpaid', total_amount: 15000, pickup_contact_name: 'Ani',
+  pickup_limits_applied: params.has('window'),
+  pickup_window_ends_at: params.has('window')
+    ? new Date(Date.now() + (params.get('window') === 'ended' ? -60000 : 60000)).toISOString()
+    : null,
   collector_name: null, vendor_payment_details_snapshot: { bank_account_number: '123456789', bank_name: 'Bank Contoh', bank_account_name: 'Pak Sayur' },
 }
 const vendor = { id: 'vendor', name: 'Pak Sayur', description: 'Sayur keliling Tikala', online: true, is_verified: true, mobility_type: 'walking', service_area: 'Tikala', route_description: 'Pasar ke kantor kelurahan', stopping_points: 'Gerbang pasar', location: { lat: 1.475, lng: 124.849 }, last_seen_at: new Date().toISOString() }

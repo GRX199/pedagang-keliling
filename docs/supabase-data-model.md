@@ -1,14 +1,12 @@
 # Model Data Yang Diimplementasikan
 
-Diperbarui 17 Oktober 2026 berdasarkan delapan skrip migrasi di repositori dan
-`src/types/database.types.ts`. Ini dokumentasi skema yang sudah didefinisikan,
-bukan rancangan tabel tambahan atau hasil introspeksi baru database hosted.
+Berdasarkan skrip migrasi di repositori dan `src/types/database.types.ts`.
 
 ## Sumber Kebenaran
 
 Urutan instalasi: `schema.sql`, `phase1-foundation.sql`, `admin-foundation.sql`,
 `production-hardening.sql`, `order-payment-guard.sql`, `pickup-flow.sql`,
-`pickup-simple-handover.sql`, `pickup-cod-progress.sql`.
+`pickup-simple-handover.sql`, `pickup-cod-progress.sql`, `pickup-service-limits.sql`.
 
 Jangan menjalankan ulang migrasi hanya karena dokumentasi diperbarui.
 `pickup-verification.sql` adalah pemeriksaan read-only.
@@ -22,7 +20,7 @@ Jangan menjalankan ulang migrasi hanya karena dokumentasi diperbarui.
 | `products` | Katalog dengan `vendor_id`, `name`, `price`, `stock`, `reserved_stock`, `is_available`, `image_url`, `category_name`. |
 | `categories` | Referensi kategori, bukan kode role. |
 | `vendor_categories` | Relasi kategori ke toko melalui `vendor_id` dan `category_id`. UI juga memakai kategori utama toko/produk. |
-| `orders` | Header transaksi, `vendor_id`, `buyer_id`, snapshot nama, `items`, `service_flow`, status, metode/status pembayaran, lokasi/titik pengambilan, total dan timestamp progres. |
+| `orders` | Header transaksi, `vendor_id`, `buyer_id`, snapshot nama, `items`, `service_flow`, status, metode/status pembayaran, lokasi/titik pengambilan, total, waktu progres, `pickup_limits_applied` dan `pickup_window_ends_at`. |
 | `order_items` | Snapshot nama/harga, `quantity`, `item_note`, `line_total`, `order_id`, `vendor_id`, dan `product_id` nullable. |
 | `order_inventory_settlements` | Satu settlement per order, melindungi stok dari penyelesaian/pelepasan berulang. |
 | `pickup_codes` | Sisa kompatibilitas versi awal pickup. Bukan form PIN atau kebutuhan UI saat ini; akses tidak boleh dibuka kembali. |
@@ -79,6 +77,7 @@ identitas `auth.users`, bukan FK `orders.buyer_id -> profiles.id` yang tidak ada
 - Pesanan baru `service_flow=pickup_v1`: `pending -> accepted -> ready -> completed`, atau `cancelled`/`rejected`.
 - Metode pengambilan `self_pickup` atau `customer_courier`. Tidak meminta jadwal, koordinat kurir, atau PIN baru di UI.
 - `create_pickup_order` memvalidasi produk, mengambil harga server, membuat header/item dan reservasi stok dalam satu transaksi.
+- Batas jarak diperiksa saat permintaan dibuat dan diterima. Penerimaan mengisi `pickup_window_ends_at` dengan tenggat yang sama untuk pesanan dalam satu kelompok pengambilan.
 - `complete_pickup_order(target_order_id)` menyelesaikan progres utama. COD lunas dan stok diselesaikan atomik; retry tidak boleh memotong stok dua kali.
 - Transfer/QRIS/e-wallet adalah konfirmasi manual. Informasi pembayaran toko disnapshot; bukan payment gateway otomatis.
 - Produk dengan `stock=null` memakai stok opsional; `is_available=false` tetap menandai habis.

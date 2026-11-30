@@ -16,7 +16,7 @@ import { useVendor } from './useVendor'
 import ProductList from './ProductList'
 import { useFavorites } from './useFavorites'
 import { useCreatePickupOrder } from '../orders/useOrders'
-import { formatMobility, validatePickupRequest } from '../../lib/pickup'
+import { formatMobility, getPickupLimitMeters, validatePickupRequest } from '../../lib/pickup'
 import {
   findOrCreateDirectChat,
   sendChatMessage
@@ -36,7 +36,6 @@ import {
   formatVendorCategoryLabel,
   getVendorPaymentMethodDetails,
   getVendorPaymentSetupSummary,
-  formatVendorServiceRadius,
   getOperatingHoursText,
   getVendorPromoText,
   isVendorPresenceFresh,
@@ -103,6 +102,7 @@ function VendorStoreContent({ id }: { id: string | undefined }) {
   const [summaryVisible, setSummaryVisible] = useState(false)
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('cod')
   const [fulfillmentType, setFulfillmentType] = useState('self_pickup')
+  const [suggestCurrentPoint, setSuggestCurrentPoint] = useState(true)
   const [pickupContact, setPickupContact] = useState('')
   const [courierConsent, setCourierConsent] = useState(false)
   const [customerNote, setCustomerNote] = useState('')
@@ -375,7 +375,7 @@ function VendorStoreContent({ id }: { id: string | undefined }) {
       const buyerName =
         user.user_metadata?.full_name || user.email || 'Pelanggan'
       const currentLocation =
-        fulfillmentType === 'self_pickup'
+        fulfillmentType === 'self_pickup' && suggestCurrentPoint
           ? await getCurrentLocationSnapshot()
           : null
       if (version !== lifecycle.current) return
@@ -383,9 +383,9 @@ function VendorStoreContent({ id }: { id: string | undefined }) {
         fulfillmentType === 'customer_courier'
           ? 'Kurir mengambil di lokasi pedagang'
           : currentLocation
-            ? 'Lokasi pelanggan saat memesan; pelanggan mengambil ke pedagang'
-            : 'Pelanggan mengambil ke pedagang; koordinasikan melalui chat'
-      if (fulfillmentType === 'self_pickup' && !currentLocation) {
+            ? 'Usulan titik dari lokasi pelanggan'
+            : 'Pengambilan di titik pedagang'
+      if (fulfillmentType === 'self_pickup' && suggestCurrentPoint && !currentLocation) {
         toast.push(
           'Lokasi belum terbaca. Pesanan tetap dikirim; koordinasikan pengambilan melalui chat.',
           { type: 'info' }
@@ -588,8 +588,8 @@ function VendorStoreContent({ id }: { id: string | undefined }) {
                   </div>
                 )}
                 <div>
-                  Area layanan:{' '}
-                  {formatVendorServiceRadius(vendor.service_radius_km)}
+                  Batas titik pengambilan:{' '}
+                  {getPickupLimitMeters(vendor.mobility_type, vendor.service_radius_km)} m
                 </div>
                 <div>
                   Jam operasional:{' '}
@@ -907,11 +907,23 @@ function VendorStoreContent({ id }: { id: string | undefined }) {
                         </label>
                       )}
                       {fulfillmentType === 'self_pickup' && (
-                        <p className="mt-3 text-sm text-slate-500">
-                          Lokasi Anda saat ini dibaca saat memesan untuk
-                          koordinasi pengambilan. Izinkan akses lokasi; Anda
-                          tetap mengambil barang ke pedagang.
-                        </p>
+                        <div className="mt-3 space-y-2 text-sm text-slate-600">
+                          <label className="flex items-start gap-2">
+                            <input
+                              type="checkbox"
+                              checked={suggestCurrentPoint}
+                              disabled={submittingOrder}
+                              onChange={(event) => setSuggestCurrentPoint(event.target.checked)}
+                            />
+                            Usulkan lokasi saya sebagai titik pengambilan
+                          </label>
+                          <p>
+                            Batas usulan titik dari posisi pedagang adalah{' '}
+                            {getPickupLimitMeters(vendor.mobility_type, vendor.service_radius_km)} m.
+                            Jika pilihan ini dimatikan atau izin lokasi ditolak, permintaan
+                            memakai titik pedagang.
+                          </p>
+                        </div>
                       )}
                     </div>
 

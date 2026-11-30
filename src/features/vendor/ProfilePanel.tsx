@@ -2,7 +2,7 @@ import { useId, useState, type SetStateAction } from 'react'
 import type { User } from '@supabase/supabase-js'
 import type { Role } from '../../types/domain.types'
 import { VENDOR_CATEGORIES } from '../../lib/vendor-categories'
-import { formatMobility, MOBILITY_OPTIONS } from '../../lib/pickup'
+import { formatMobility, getPickupLimitMeters, MOBILITY_OPTIONS } from '../../lib/pickup'
 import { useToast } from '../../shared/components/ToastProvider'
 import { useAuth } from '../auth/AuthProvider'
 import { useGeolocation } from '../../shared/hooks/useGeolocation'
@@ -16,7 +16,6 @@ import {
   formatVendorPromoExpiry,
   getVendorPaymentMethodDetails,
   getVendorPaymentSetupSummary,
-  formatVendorServiceRadius,
   getOperatingHoursText,
   getVendorPromoText,
   isVendorPromoActive,
@@ -353,6 +352,10 @@ export default function ProfilePanel({
                     undefined,
                     'number'
                   )}
+                  <p className="text-sm text-slate-600">
+                    Batas untuk mobilitas ini {getPickupLimitMeters(form.mobility_type, null)} m.
+                    Isi radius jika ingin menetapkan batas yang lebih kecil.
+                  </p>
                   {field(
                     'service_area',
                     'Area berjualan',
@@ -503,8 +506,8 @@ export default function ProfilePanel({
                 ['Area berjualan', profile.service_area],
                 ['Cara berkeliling', formatMobility(profile.mobility_type)],
                 [
-                  'Radius layanan',
-                  formatVendorServiceRadius(profile.service_radius_km)
+                  'Batas titik pengambilan',
+                  `${getPickupLimitMeters(profile.mobility_type, profile.service_radius_km)} m`
                 ],
                 ['Rute biasa', profile.route_description],
                 ['Titik berhenti', profile.stopping_points]

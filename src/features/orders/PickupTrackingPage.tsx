@@ -26,6 +26,7 @@ import OrderStatusTimeline from './components/PickupTimeline'
 import OrderReviewComposer from './components/OrderReviewComposer'
 import PickupLocationMap from '../map/components/PickupLocationMap'
 import HandoverModal from './HandoverModal'
+import { usePresenceClock } from '../../shared/hooks/usePresenceClock'
 
 const panel = 'ui-surface space-y-3 p-4'
 const button =
@@ -50,6 +51,9 @@ export default function PickupTrackingPage({
   const buyer = order.buyer_id === user?.id
   const merchant = order.vendor_id === user?.id
   const active = ['pending', 'accepted', 'ready'].includes(order.status)
+  const now = usePresenceClock([vendor])
+  const pickupWindow = order.pickup_limits_applied ? order.pickup_window_ends_at : null
+  const windowEnded = !!pickupWindow && Date.parse(pickupWindow) <= now
   const automaticPickupLocation =
     order.meeting_point_label?.startsWith('Lokasi pelanggan saat memesan;') ||
     order.meeting_point_label?.startsWith('Pelanggan mengambil ke pedagang;')
@@ -139,9 +143,13 @@ export default function PickupTrackingPage({
                 getNextVendorStatusActions(order).map((action) => (
                   <button
                     key={action.value}
-                    className={`${button} ${action.value === 'rejected' ? 'text-rose-700' : 'bg-teal-700 text-white'}`}
+                    className={`${button} ${action.tone === 'danger' ? 'text-rose-700' : 'bg-teal-700 text-white'}`}
                     disabled={busy || !!loadError}
-                    onClick={() => change('status', action.value)}
+                    onClick={() => {
+                      if (action.value === 'cancelled' &&
+                        !window.confirm('Barang belum diserahkan? Akhiri pengambilan dan lepaskan cadangan stok.')) return
+                      void change('status', action.value)
+                    }}
                   >
                     {action.label}
                   </button>
@@ -196,7 +204,7 @@ export default function PickupTrackingPage({
           </section>
           <section className={panel}>
             <h2 className="font-semibold">
-              {automaticPickupLocation || courierPickup
+              {(automaticPickupLocation || courierPickup) && !order.pickup_limits_applied
                 ? 'Pengambilan'
                 : order.status === 'pending'
                   ? 'Usulan titik pengambilan'
@@ -207,6 +215,14 @@ export default function PickupTrackingPage({
               {formatFulfillmentTypeLabel(order.fulfillment_type)}
               {order.point_confirmed_at ? ' · Disetujui pedagang' : ''}
             </p>
+            {active && pickupWindow && (
+              <p className="text-sm text-slate-700">
+                {windowEnded
+                  ? 'Waktu pengambilan berakhir. Hubungi pihak lain melalui chat jika pengambilan masih diperlukan.'
+                  : 'Batas waktu pengambilan '}
+                {!windowEnded && formatRequestedFulfillmentLabel(pickupWindow)}
+              </p>
+            )}
             {order.requested_fulfillment_at && (
               <p className="text-sm">
                 Waktu usulan:{' '}
@@ -217,6 +233,7 @@ export default function PickupTrackingPage({
             )}
             {buyer &&
               order.status === 'pending' &&
+              !order.pickup_limits_applied &&
               !automaticPickupLocation &&
               !courierPickup && (
                 <details>
@@ -404,13 +421,13 @@ export default function PickupTrackingPage({
           <div className="min-w-0 lg:col-span-2">
             <PickupLocationMap
               vendor={vendor}
-              point={courierPickup ? null : order.meeting_point_location}
+              point={courierPickup && !order.pickup_limits_applied ? null : order.meeting_point_location}
               pointLabel={
                 automaticPickupLocation
                   ? 'Lokasi pelanggan saat memesan'
                   : 'Titik pengambilan'
               }
-              vendorOnly={courierPickup}
+              vendorOnly={courierPickup && !order.pickup_limits_applied}
             />
           </div>
         )}

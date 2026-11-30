@@ -1,9 +1,11 @@
--- Read-only deployment verification. Run after pickup-cod-progress.sql.
+-- Read-only deployment verification. Run after pickup-service-limits.sql.
 select
   to_regprocedure('public.create_pickup_order(uuid,text,text,text,timestamptz,text,jsonb,text,jsonb,jsonb,text,boolean)') is not null as checkout_installed,
   to_regprocedure('public.update_pickup_details(uuid,text,text,text)') is not null as details_installed,
   to_regprocedure('public.confirm_pickup_handover(uuid,text)') is not null as handover_installed,
   to_regprocedure('public.complete_pickup_order(uuid)') is not null as code_free_completion_installed,
+  (select count(*) = 2 from pg_trigger where tgrelid = 'public.orders'::regclass and tgenabled <> 'D'
+    and tgname in ('orders_pickup_service_limits_insert', 'orders_pickup_service_limits_update')) as pickup_limits_enabled,
   coalesce(has_function_privilege('authenticated', to_regprocedure('public.complete_pickup_order(uuid)'), 'execute'), false) as participant_completion_enabled,
   not coalesce(has_function_privilege('anon', to_regprocedure('public.complete_pickup_order(uuid)'), 'execute'), true) as anonymous_completion_blocked,
   not has_table_privilege('authenticated', 'public.pickup_codes', 'select') as pickup_codes_hidden_from_browser,

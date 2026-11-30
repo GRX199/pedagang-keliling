@@ -16,6 +16,15 @@ export const MOBILITY_OPTIONS = [
   { value: 'bicycle', label: 'Sepeda' },
   { value: 'motor_vehicle', label: 'Kendaraan bermotor' },
 ]
+
+export function getPickupLimitMeters(
+  mobility: string | null | undefined,
+  serviceRadiusKm: number | null | undefined,
+) {
+  const limit = mobility === 'bicycle' ? 1000 : mobility === 'motor_vehicle' ? 2000 : 500
+  return serviceRadiusKm && serviceRadiusKm > 0 ? Math.min(limit, Math.round(serviceRadiusKm * 1000)) : limit
+}
+
 export const isPickupOrder = (
   order: Partial<Pick<Order, 'service_flow'>> | null | undefined,
 ) => order?.service_flow === PICKUP_FLOW
@@ -27,17 +36,28 @@ export const pickupStatusLabel = (
 ) => PICKUP_LABELS[order?.status || ''] || order?.status || ''
 
 export function pickupActions(
-  order: Partial<Pick<Order, 'status'>>,
+  order: Partial<Order>,
 ): OrderProgressAction[] {
   if (order.status === 'pending')
     return [
       { value: 'accepted', label: 'Terima pesanan', tone: 'primary' },
       { value: 'rejected', label: 'Tolak', tone: 'danger' },
     ]
+  const actions: OrderProgressAction[] = []
   if (order.status === 'accepted')
-    return [{ value: 'ready', label: 'Barang siap diambil', tone: 'primary' }]
+    actions.push({ value: 'ready', label: 'Barang siap diambil', tone: 'primary' })
+  if (
+    order.pickup_limits_applied &&
+    order.pickup_window_ends_at &&
+    Date.parse(order.pickup_window_ends_at) <= Date.now() &&
+    (order.status === 'accepted' || order.status === 'ready') &&
+    order.payment_method === 'cod' &&
+    order.payment_status === 'unpaid'
+  ) {
+    actions.push({ value: 'cancelled', label: 'Akhiri pengambilan', tone: 'danger' })
+  }
   // Final handover uses the merchant confirmation RPC, never a direct status update.
-  return []
+  return actions
 }
 
 export function validatePickupRequest({
